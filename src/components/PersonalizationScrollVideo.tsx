@@ -20,11 +20,11 @@ import { BUTTON_EDGE } from "@/components/buttonEdge";
 // It is the same film, in two shapes, and it fills the whole window in both:
 //  - for a window wider than tall (a laptop, a desktop, a tablet on its side):
 //    a video (16:9), in which every frame is a key frame
-//    (`public/videos/personalization-scrub-v2.mp4`), so jumping to any time is as
+//    (`public/videos/personalization-scrub-v3.mp4`), so jumping to any time is as
 //    fast going backwards as forwards;
-//  - for a window taller than wide (a phone, a tablet upright): the 233 frames
+//  - for a window taller than wide (a phone, a tablet upright): the 219 frames
 //    as pictures (the same film as the wide one, made as its own vertical version, 9:16,
-//    `public/videos/personalization-mobile-frames-v5/`), drawn
+//    `public/videos/personalization-mobile-frames-v6/`), drawn
 //    on a canvas. A phone's video decoder is slow to jump to a frame (a jump is
 //    a hold-up of 50 to 150 ms there), so playing a video backwards, or
 //    scrubbing it, is jerky on a phone; a picture is drawn at once.
@@ -41,9 +41,9 @@ import { BUTTON_EDGE } from "@/components/buttonEdge";
 // Raise it when a file of the film is changed (see next.config.ts): the new
 // address is not in the browser's keeping.
 const FILM_VERSION = 7;
-const SRC_LARGE = `/videos/personalization-scrub-v2.mp4?v=${FILM_VERSION}`;
+const SRC_LARGE = `/videos/personalization-scrub-v3.mp4?v=${FILM_VERSION}`;
 // The size of the video, for the bar if the server does not say (bytes).
-const FALLBACK_LARGE_BYTES = 11_100_000;
+const FALLBACK_LARGE_BYTES = 8_800_000;
 // Where the video is kept in the browser once it has come. (The browser's own
 // keeping, which the server's headers ask for, does not hold a file this big in
 // some browsers, Safari among them, so the video is also put in Cache Storage,
@@ -69,16 +69,15 @@ const openFilmCache = async (): Promise<Cache | null> => {
     return null;
   }
 };
-const FRAMES_DIR = "/videos/personalization-mobile-frames-v5";
+const FRAMES_DIR = "/videos/personalization-mobile-frames-v6";
 const frameUrl = (index: number) =>
   `${FRAMES_DIR}/f${String(index).padStart(3, "0")}.webp?v=${FILM_VERSION}`;
 const FPS = 24;
-// The length of each shape, in frames. The wide one is the second version of
-// "Personalize_Tower_Update_V2" (250 frames, all of it: its words have settled at frame 243, and
-// the film ends 7 frames after that); the vertical one is its own film, whose words settle at
-// frame 223, so it ends at 233. The two have different stops (below).
-const FRAMES_LARGE = 250;
-const FRAMES_PHONE = 233;
+// The length of each shape, in frames: the whole of its film (the wide one is
+// "Pers_tower_NOV_4K_web", the vertical one "Pers_tower_vertical_NOV1_4K-web", both 219 frames
+// that end on a crocodile cover with "Your Sign" on it). The two have different stops (below).
+const FRAMES_LARGE = 219;
+const FRAMES_PHONE = 219;
 // The windows that get the video: wider than tall (the same test as in
 // globals.css).
 const LARGE_SCREEN = "(min-aspect-ratio: 1/1)";
@@ -86,12 +85,13 @@ const LARGE_SCREEN = "(min-aspect-ratio: 1/1)";
 // The stops, as the frame (counting from 0) the film stays on. They are the
 // moments where the picture comes to rest (the knight, the empty frame, the
 // blue case, the three shields): the frames at the middle of each rest.
-// The wide film rests (the picture does not change) at frames 36-39, 87-95 and 182-186; the
-// blue case has no rest in it: its stop is frame 139, the picture of the old film's rest (140 is the next frame, already moving on).
-// The vertical film rests at frames 36-39, 88-91, 135-139 and 178-183 (the picture does not
-// change), and its stops are the middles of them.
-const STOP_FRAMES_LARGE = [37, 91, 139, 184];
-const STOP_FRAMES_PHONE = [38, 90, 137, 180];
+// The wide film rests (the picture does not change) at frames 36-39, 86-95, 141-144 and
+// 181-186, and its stops are the middles of them (the case also rests at 139-140, before it
+// steps on one frame).
+// The vertical film rests at frames 36-39, 88-91, 138-139 (and 136-137 before it) and 177-183:
+// its stops are the middles of them, the case's at 139, the last frame before it moves on.
+const STOP_FRAMES_LARGE = [37, 90, 142, 183];
+const STOP_FRAMES_PHONE = [38, 90, 139, 180];
 const placesFor = (stops: number[], frames: number) => [
   0,
   ...stops.map((frame) => (frame + 0.5) / FPS),
@@ -115,13 +115,14 @@ const EASE_BOOST = 3;
 type EaseZone = { place: number; back: number; forward: number };
 const EASE_ZONES_LARGE: EaseZone[] = [
   { place: 1, back: 35, forward: 40 },
-  { place: 2, back: 84, forward: 97 },
-  { place: 4, back: 181, forward: 188 },
+  { place: 2, back: 80, forward: 97 },
+  { place: 3, back: 138, forward: 146 },
+  { place: 4, back: 180, forward: 188 },
 ];
 const EASE_ZONES_PHONE: EaseZone[] = [
   { place: 1, back: 35, forward: 41 },
-  { place: 2, back: 84, forward: 93 },
-  { place: 3, back: 133, forward: 141 },
+  { place: 2, back: 82, forward: 93 },
+  { place: 3, back: 135, forward: 141 },
   { place: 4, back: 177, forward: 185 },
 ];
 // A tablet or larger: within this many frames of the place it is going to, the film waits

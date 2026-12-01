@@ -3192,18 +3192,26 @@ html[lang] .popular-sizes-section > p {
      button or the packs, and does not touch the scroll reveal, which moves with `transform`). */
   html[lang] .popular-sizes-section > p {
     font-size: 14px !important;
-    translate: 0 -2px;
+    translate: 0 calc(-2px - var(--pop-lift, 0px));
   }
 
   /* The heading is drawn 20px higher than the text under it is (the Armenian one 5px more):
      with the 20px both are drawn higher (see above), these two values leave about 38px
      between the text and the pack in the middle, on every phone. */
   html[lang] .popular-sizes-section > h2 {
-    translate: 0 -22px;
+    translate: 0 calc(-22px - var(--pop-lift, 0px));
   }
 
   html[lang="hy"] .popular-sizes-section > h2 {
-    translate: 0 -27px;
+    translate: 0 calc(-27px - var(--pop-lift, 0px));
+  }
+
+  /* A taller phone (not an iPhone SE and the like, whose screen is at most 700px tall):
+     the heading and the text are 30px higher, further from the packs. */
+  @media (min-device-height: 701px) {
+    .popular-sizes-section {
+      --pop-lift: 30px;
+    }
   }
 }
 

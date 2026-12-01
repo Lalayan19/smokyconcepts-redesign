@@ -1,6 +1,7 @@
 "use client";
 
 import Image from "next/image";
+import Link from "next/link";
 import { useEffect, useRef, type CSSProperties } from "react";
 import type { StaticImageData } from "next/image";
 
@@ -51,15 +52,19 @@ const PHONE_PACK_BOX_PX = PACK_BOX_PX * PHONE_ICON_SCALE;
 // On a small phone (see globals.css) everything about the packs is smaller by
 // this factor, so the row still fits in the section.
 const K = "var(--pack-k, 1)";
-const ROW_H = `calc(${K} * ${PHONE_PACK_BOX_PX}px + ${LABEL_GAP_PX + LABEL_H}px)`;
-const PACK_H = `calc(${K} * ${PHONE_PACK_BOX_PX}px)`;
+// The pack in the middle of the sliding row is drawn this many times bigger than the
+// others, from the line it stands on (the row is tall enough for it).
+const CENTER_SCALE = 1.2;
+const PACK_H = `calc(${K} * ${PHONE_PACK_BOX_PX * CENTER_SCALE}px)`;
+const ROW_H = `calc(${K} * ${PHONE_PACK_BOX_PX * CENTER_SCALE}px + ${LABEL_GAP_PX + LABEL_H}px)`;
 
 // The packs stand in a loop, each GAP_PX from the next (edge to edge; the packs are
-// not all as wide, so their centres are not all the same distance apart), all the
-// same size. Nothing pulls the row to a pack, and no pack is bigger than the others;
-// the row goes where the finger takes it, and a little further when it is let go
-// quickly.
-const GAP_PX = 12;
+// not all as wide, so their centres are not all the same distance apart); the one in
+// the middle is bigger than the others. The row comes to rest with one pack in the middle (it is pulled to the
+// nearest one, further on the faster it was let go), as the row of cards in Ultra Slims
+// does. A tap on a pack that is not in the middle brings it there; a tap on the one in
+// the middle opens the shop.
+const GAP_PX = 22;
 
 // The width of each pack's picture at full size (as the tablet's and the laptop's
 // row has them), and on a phone.
@@ -81,31 +86,50 @@ const PERIOD = PHONE_WIDTHS.reduce((sum, width) => sum + width + GAP_PX, 0);
 // pack that leaves on one side is already there on the other, and nothing ever
 // pops in at an edge.
 const TURNS = [-2, -1, 0, 1, 2];
-// (The middle of the row is the space between the pack in the middle and the next one,
-// Super Slims and Slims: with Compact, Super Slims, Slims and King Size in view.)
-const START_STRIP =
-  (CENTERS[START_INDEX] +
-    PHONE_WIDTHS[START_INDEX] / 2 +
-    CENTERS[START_INDEX + 1] -
-    PHONE_WIDTHS[START_INDEX + 1] / 2) /
-  2;
+const START_STRIP = CENTERS[START_INDEX];
 
-// How fast the row slows down after a flick (a share of its speed is left after
-// each millisecond), and the speed (px per ms) it stops at.
-const FRICTION = 0.9965;
-const STOP_SPEED = 0.02;
-const MAX_SPEED = 3;
+// How far ahead (ms) the speed of a swipe is looked to choose the pack to land on.
+const PROJECT_MS = 280;
 
 const mod = (value: number, size: number) => ((value % size) + size) % size;
 
-// Where the pack `index`, in the turn `turn`, is (its centre, in px at full size,
-// from the middle of the row) when the middle of the row is `strip` px along the
-// loop.
-function transformFor(index: number, turn: number, strip: number) {
+// The place along the loop, nearest to `strip`, where a pack is in the middle.
+function nearestCentre(strip: number) {
+  const turn = Math.floor(strip / PERIOD);
+  let best = CENTERS[0] + turn * PERIOD;
+  for (let k = turn - 1; k <= turn + 1; k++) {
+    for (const centre of CENTERS) {
+      if (Math.abs(centre + k * PERIOD - strip) < Math.abs(best - strip)) {
+        best = centre + k * PERIOD;
+      }
+    }
+  }
+  return best;
+}
+
+// The shop with this size chosen.
+const shopLink = (name: string) => `/shop?size=${encodeURIComponent(name)}`;
+
+// A pack this far (px at full size) from the middle, or further, has the others' size;
+// nearer, it grows. The packs on either side are drawn this much further out, to make
+// room for the bigger one between them.
+const NEAR_PX = 80;
+const PUSH_PX = 8;
+
+// Where the pack `index`, in the turn `turn`, is (its centre, in px at full size, from
+// the middle of the row) when the middle of the row is `strip` px along the loop, and
+// how big it is drawn.
+function placementFor(index: number, turn: number, strip: number) {
   const x = CENTERS[index] + turn * PERIOD - strip;
-  // The packs are smaller on a small phone (see globals.css), and so are the
-  // spaces between them.
-  return `translate3d(calc(${K} * ${x.toFixed(2)}px), 0, 0)`;
+  const t = Math.min(1, Math.abs(x) / NEAR_PX);
+  const eased = t * t * (3 - 2 * t);
+  const shown = x + Math.sign(x) * PUSH_PX * eased;
+  return {
+    // The packs are smaller on a small phone (see globals.css), and so are the
+    // spaces between them.
+    move: `translate3d(calc(${K} * ${shown.toFixed(2)}px), 0, 0)`,
+    size: `scale(${(CENTER_SCALE - (CENTER_SCALE - 1) * eased).toFixed(4)})`,
+  };
 }
 
 // The name of a pack and the line under it: smaller on a phone (`compact`).
@@ -139,6 +163,7 @@ function Name({ item, compact = false }: { item: Item; compact?: boolean }) {
 export default function PopularSizesSlider() {
   const trackRef = useRef<HTMLDivElement>(null);
   const itemRefs = useRef<(HTMLDivElement | null)[]>([]);
+  const artRefs = useRef<(HTMLDivElement | null)[]>([]);
   // How far along the loop the middle of the row is (0 up to PERIOD).
   const stripRef = useRef(START_STRIP);
 
@@ -156,7 +181,10 @@ export default function PopularSizesSlider() {
       stripRef.current = strip;
       itemRefs.current.forEach((el, n) => {
         if (!el) return;
-        el.style.transform = transformFor(n % COUNT, TURNS[Math.floor(n / COUNT)], strip);
+        const placement = placementFor(n % COUNT, TURNS[Math.floor(n / COUNT)], strip);
+        el.style.transform = placement.move;
+        const art = artRefs.current[n];
+        if (art) art.style.transform = placement.size;
       });
     };
     show(stripRef.current);
@@ -176,28 +204,28 @@ export default function PopularSizesSlider() {
       frame = null;
     };
 
-    // The row keeps going after a flick, a little less fast each moment, until it
-    // stops wherever it is. `speed` is in px per ms along the loop.
-    const glide = (speed: number) => {
+    // Take the row to `target` px along the loop, easing out.
+    const animateTo = (target: number, duration: number) => {
       stop();
-      if (
-        Math.abs(speed) < STOP_SPEED ||
-        window.matchMedia("(prefers-reduced-motion: reduce)").matches
-      ) {
+      const from = stripRef.current;
+      if (Math.abs(target - from) < 0.5) {
+        show(target);
         return;
       }
-      let v = speed;
-      let last: number | null = null;
+      if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
+        show(target);
+        return;
+      }
+      const startedAt = performance.now();
       const step = (now: number) => {
-        if (last === null) last = now;
-        const dt = Math.min(now - last, 50);
-        last = now;
-        show(stripRef.current + v * dt);
-        v *= Math.pow(FRICTION, dt);
-        frame = Math.abs(v) > STOP_SPEED ? requestAnimationFrame(step) : null;
+        const t = Math.min(1, (now - startedAt) / duration);
+        show(from + (target - from) * (1 - Math.pow(1 - t, 3)));
+        frame = t < 1 ? requestAnimationFrame(step) : null;
       };
       frame = requestAnimationFrame(step);
     };
+    // How long the row takes to go `distance` px.
+    const timeFor = (distance: number) => 210 + Math.min(Math.abs(distance), 400);
 
     // Touch and mouse dragging. A mouse that leaves the row keeps dragging, so
     // once a drag has started the listeners are on the window.
@@ -214,8 +242,8 @@ export default function PopularSizesSlider() {
       stoppedMotion: boolean; // the finger went down on a row that was still moving
       samples: { t: number; x: number }[]; // the last ~100ms, for the speed
     } | null = null;
-    // The whole section opens the size picker when it is tapped, so the end of
-    // a drag (which also ends over the row) must not count as a tap.
+    // A pack is a link, so the end of a drag (which also ends over the row) must not
+    // count as a tap on it.
     let suppressClick = false;
     let suppressTimer: number | undefined;
 
@@ -246,11 +274,14 @@ export default function PopularSizesSlider() {
           suppressClick = false;
         }, 350);
       }
-      // A tap (anywhere in the section) opens the size picker.
-      if (!d.moved) return;
+      // A tap: see onClickCapture. If it stopped a moving row, the row settles on a pack.
+      if (!d.moved) {
+        if (d.stoppedMotion) animateTo(nearestCentre(stripRef.current), 260);
+        return;
+      }
 
-      // The row goes on with the speed the finger had when it let go (none, if it
-      // had stopped), the way the finger was moving: the row goes the other way.
+      // Land on the pack the swipe is heading for: further the faster it was (the row
+      // goes the other way from the finger's speed when it let go).
       const first = d.samples[0];
       const last = d.samples[d.samples.length - 1];
       const elapsed = last.t - first.t;
@@ -259,7 +290,15 @@ export default function PopularSizesSlider() {
         cancelled || stillFor > 80 || elapsed <= 0
           ? 0
           : (last.x - first.x) / elapsed; // px per ms, positive towards the right
-      glide(Math.max(-MAX_SPEED, Math.min(MAX_SPEED, -fingerSpeed / d.scale)));
+      const strip = stripRef.current;
+      const ahead = Math.max(
+        -PERIOD,
+        Math.min(PERIOD, (-fingerSpeed / d.scale) * PROJECT_MS),
+      );
+      // The row is kept between 0 and PERIOD, so the way to go is worked out from where
+      // it is now.
+      const target = nearestCentre(strip + ahead);
+      animateTo(target, timeFor(target - strip));
     };
     function onPointerUp(e: PointerEvent) {
       endDrag(e, false);
@@ -287,19 +326,48 @@ export default function PopularSizesSlider() {
       window.addEventListener("pointerup", onPointerUp);
       window.addEventListener("pointercancel", onPointerCancel);
     };
+    // How far (px at full size) the pack that `target` is in is from the middle.
+    const offsetOf = (target: Element) => {
+      const pack = target.closest("[data-pack]");
+      if (!pack) return null;
+      const n = Number(pack.getAttribute("data-pack"));
+      return CENTERS[n % COUNT] + TURNS[Math.floor(n / COUNT)] * PERIOD - stripRef.current;
+    };
     const onClickCapture = (e: MouseEvent) => {
-      if (!suppressClick) return;
+      if (suppressClick) {
+        e.preventDefault();
+        e.stopPropagation();
+        return;
+      }
+      // (A click from the keyboard opens its pack's shop link.)
+      if (e.detail === 0) return;
+      const offset = offsetOf(e.target as Element);
+      if (offset === null || Math.abs(offset) < 2) return; // the middle pack: its link
       e.preventDefault();
       e.stopPropagation();
+      animateTo(stripRef.current + offset, timeFor(offset));
+    };
+    // Tabbing to a pack brings it to the middle.
+    const onFocusIn = (e: FocusEvent) => {
+      const target = e.target as Element;
+      if (!target.matches(":focus-visible")) return;
+      const offset = offsetOf(target);
+      if (offset !== null) animateTo(stripRef.current + offset, timeFor(offset));
     };
 
     // Sideways trackpad scrolling.
+    let wheelTimer: number | undefined;
     const onWheel = (e: WheelEvent) => {
       if (Math.abs(e.deltaX) <= Math.abs(e.deltaY)) return; // the page scrolls
       e.preventDefault();
       stop();
       show(
         stripRef.current + (e.deltaMode === 1 ? e.deltaX * 16 : e.deltaX) / packScale(),
+      );
+      window.clearTimeout(wheelTimer);
+      wheelTimer = window.setTimeout(
+        () => animateTo(nearestCentre(stripRef.current), 300),
+        120,
       );
     };
 
@@ -310,13 +378,16 @@ export default function PopularSizesSlider() {
     track.addEventListener("click", onClickCapture, true);
     track.addEventListener("wheel", onWheel, { passive: false });
     track.addEventListener("dragstart", onDragStart);
+    track.addEventListener("focusin", onFocusIn);
     return () => {
       stop();
+      window.clearTimeout(wheelTimer);
       window.clearTimeout(suppressTimer);
       track.removeEventListener("pointerdown", onPointerDown);
       track.removeEventListener("click", onClickCapture, true);
       track.removeEventListener("wheel", onWheel);
       track.removeEventListener("dragstart", onDragStart);
+      track.removeEventListener("focusin", onFocusIn);
       window.removeEventListener("pointermove", onPointerMove);
       window.removeEventListener("pointerup", onPointerUp);
       window.removeEventListener("pointercancel", onPointerCancel);
@@ -352,6 +423,7 @@ export default function PopularSizesSlider() {
             return (
               <div
                 key={`${turn}-${item.name}`}
+                data-pack={turnIndex * COUNT + index}
                 ref={(el) => {
                   itemRefs.current[turnIndex * COUNT + index] = el;
                 }}
@@ -367,37 +439,55 @@ export default function PopularSizesSlider() {
                     willChange: "transform",
                     // Server-rendered with the starting places; after that the drag
                     // code owns this.
-                    transform: transformFor(index, turn, START_STRIP),
+                    transform: placementFor(index, turn, START_STRIP).move,
                   } as CSSProperties
                 }
               >
-                <div className="flex w-full items-end justify-center" style={{ height: PACK_H }}>
-                  <Image
-                    src={item.image}
-                    alt={real ? item.name : ""}
-                    width={width}
-                    height={height}
-                    // Only six small pictures, fetched as soon as the page loads,
-                    // so a pack is never empty when it slides into view.
-                    loading="eager"
-                    draggable={false}
-                    className="block max-w-none"
-                    style={{
-                      width: `calc(${K} * ${width}px)`,
-                      height: `calc(${K} * ${height}px)`,
-                    }}
-                  />
-                </div>
-                {/* (A name can be wider than a small pack: it is centred on the
-                    pack and goes out of it on both sides.) */}
-                <div
-                  className="flex w-full justify-center whitespace-nowrap text-center"
-                  style={{ height: LABEL_H, marginTop: LABEL_GAP_PX }}
+                <Link
+                  href={shopLink(item.name)}
+                  draggable={false}
+                  // (The copies of the row are not reached with the keyboard.)
+                  tabIndex={real ? undefined : -1}
+                  className="flex w-full flex-col items-center"
                 >
-                  <div className="flex-none">
-                    <Name item={item} compact />
+                  <div
+                  ref={(el) => {
+                    artRefs.current[turnIndex * COUNT + index] = el;
+                  }}
+                  className="flex w-full items-end justify-center"
+                  style={{
+                    height: PACK_H,
+                    transform: placementFor(index, turn, START_STRIP).size,
+                    transformOrigin: "50% 100%",
+                  }}
+                >
+                    <Image
+                      src={item.image}
+                      alt={real ? item.name : ""}
+                      width={width}
+                      height={height}
+                      // Only six small pictures, fetched as soon as the page loads,
+                      // so a pack is never empty when it slides into view.
+                      loading="eager"
+                      draggable={false}
+                      className="block max-w-none"
+                      style={{
+                        width: `calc(${K} * ${width}px)`,
+                        height: `calc(${K} * ${height}px)`,
+                      }}
+                    />
                   </div>
-                </div>
+                  {/* (A name can be wider than a small pack: it is centred on the
+                      pack and goes out of it on both sides.) */}
+                  <div
+                    className="flex w-full justify-center whitespace-nowrap text-center"
+                    style={{ height: LABEL_H, marginTop: LABEL_GAP_PX }}
+                  >
+                    <div className="flex-none">
+                      <Name item={item} compact />
+                    </div>
+                  </div>
+                </Link>
               </div>
             );
           }),
@@ -431,18 +521,20 @@ export default function PopularSizesSlider() {
             // row is narrower the packs all get narrower together.
             style={{ flexBasis: WIDTHS[index] }}
           >
-            <div className="popular-sizes-static-art">
-              <Image
-                src={item.image}
-                alt={item.name}
-                width={WIDTHS[index]}
-                height={Math.round(item.image.height * ART_SCALE)}
-                draggable={false}
-              />
-            </div>
-            <div className="popular-sizes-static-label">
-              <Name item={item} />
-            </div>
+            <Link href={shopLink(item.name)} draggable={false} className="flex min-w-0 flex-col">
+              <div className="popular-sizes-static-art">
+                <Image
+                  src={item.image}
+                  alt={item.name}
+                  width={WIDTHS[index]}
+                  height={Math.round(item.image.height * ART_SCALE)}
+                  draggable={false}
+                />
+              </div>
+              <div className="popular-sizes-static-label">
+                <Name item={item} />
+              </div>
+            </Link>
           </div>
         ))}
       </div>

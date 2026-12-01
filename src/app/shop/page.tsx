@@ -148,10 +148,13 @@ function ShopContent() {
     if (collections.length > 0) {
       result = result.filter((c) => collections.includes(c.name));
     }
+    // A chosen size never takes a collection away: a collection shows its products of
+    // that size, and, where it has none of that size, all its products.
     if (size) {
-      result = result
-        .map((c) => ({ ...c, products: c.products.filter((p) => p.size === size) }))
-        .filter((c) => c.products.length > 0);
+      result = result.map((c) => {
+        const ofSize = c.products.filter((p) => p.size === size);
+        return ofSize.length > 0 ? { ...c, products: ofSize } : c;
+      });
     }
     return result;
   }, [collections, size]);
@@ -176,7 +179,7 @@ function ShopContent() {
             style={{ height: 36, padding: "0 14px", fontSize: 13, borderRadius: 8 }}
             className="flex-1 truncate bg-[#dcc090] text-left font-semibold text-[#122a26] shadow-[0_4px_22.5px_rgba(0,0,0,0.08)] transition-colors hover:bg-[#d3b57c]"
           >
-            {size ?? t("selectCigarette")}
+            {t("selectCigarette")}
           </button>
 
           <button

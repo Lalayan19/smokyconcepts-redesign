@@ -60,9 +60,12 @@ export default function Home() {
 
       <CoverCollectionsSection />
 
-      <UltraSlimsSection buttonHref="/shop" />
+      <UltraSlimsSection
+        buttonHref="/shop"
+        onSelectCigarette={() => setSizeModalOpen(true)}
+      />
 
-      <PopularSizesSection onButtonClick={() => setSizeModalOpen(true)} />
+      <PopularSizesSection />
 
       <PersonalizationSection buttonHref="/personalization" />
 

@@ -3,6 +3,7 @@
 import Link from "next/link";
 import {
   useEffect,
+  useLayoutEffect,
   useRef,
   useState,
   useSyncExternalStore,
@@ -124,9 +125,14 @@ type LabelState = {
 
 type UltraSlimsSectionProps = {
   buttonHref: string;
+  // The "Select Cigarette" button under the row of cards: it opens the size picker.
+  onSelectCigarette: () => void;
 };
 
-export default function UltraSlimsSection({ buttonHref }: UltraSlimsSectionProps) {
+export default function UltraSlimsSection({
+  buttonHref,
+  onSelectCigarette,
+}: UltraSlimsSectionProps) {
   // The texts follow the language chosen in the header (messages/*.json).
   const t = useTranslations("Home");
   const language = useLocale().toUpperCase();
@@ -134,6 +140,8 @@ export default function UltraSlimsSection({ buttonHref }: UltraSlimsSectionProps
   const cardWidth = shopCardWidth(pageWidth);
   const slot = slotFor(cardWidth);
 
+  const sectionRef = useRef<HTMLElement>(null);
+  const selectRef = useRef<HTMLButtonElement>(null);
   const trackRef = useRef<HTMLDivElement>(null);
   const cardRefs = useRef<(HTMLDivElement | null)[]>([]);
   // Which card is in the middle, as a fraction while the row is moving. Kept
@@ -146,6 +154,28 @@ export default function UltraSlimsSection({ buttonHref }: UltraSlimsSectionProps
     changes: 0,
     direction: 1,
   });
+
+  // The "Select Cigarette" button is drawn in the middle of the room under the row of
+  // cards: as far from the cards as from the bottom of the section, on every screen. It is
+  // only drawn there (`top`), so the section's size and everything else stay.
+  useLayoutEffect(() => {
+    const section = sectionRef.current;
+    const track = trackRef.current;
+    const button = selectRef.current;
+    if (!section || !track || !button) return;
+    const place = () => {
+      button.style.top = "0px";
+      const cardsBottom = track.offsetTop + track.offsetHeight - (PAD_Y_PX + SHADOW_ROOM_PX);
+      const above = button.offsetTop - cardsBottom;
+      const below = section.clientHeight - (button.offsetTop + button.offsetHeight);
+      button.style.top = `${(below - above) / 2}px`;
+    };
+    place();
+    const observer = new ResizeObserver(place);
+    observer.observe(section);
+    observer.observe(track);
+    return () => observer.disconnect();
+  }, []);
 
   // The row is moved by hand rather than by the browser's own scrolling: a
   // scroller has two ends, and a hard swipe would run into one of them. Here
@@ -383,21 +413,19 @@ export default function UltraSlimsSection({ buttonHref }: UltraSlimsSectionProps
   }, [slot]);
 
   return (
-    <section className="ultra-slims-section relative left-1/2 mb-3 w-screen -mx-[50vw] rounded-b-[1.5rem] min-h-[80vh] supports-[-webkit-touch-callout:none]:max-md:min-h-[100vh] overflow-hidden bg-white px-6 pt-12 pb-10 text-center">
+    <section ref={sectionRef} className="ultra-slims-section relative left-1/2 mb-3 w-screen -mx-[50vw] rounded-b-[1.5rem] min-h-[80vh] supports-[-webkit-touch-callout:none]:max-md:min-h-[100vh] overflow-hidden bg-white px-6 pt-12 pb-10 text-center">
       <Link href={buttonHref}>
       <h2 data-reveal="title"
         className="font-montserrat italic text-[#000000]"
-        // 44px; the Russian and Armenian words are wider (7.1 and 7.3 times their size) and are made
-        // smaller on a narrow phone, so they stay in one row.
+        // 44px; "Smoky Covers" (in English and Russian) and "Smoky Պատյաններ" are about 8 and 10
+        // times their size wide, and are made smaller on a narrow phone, so they stay in one row.
         style={{
           marginTop: "40px",
           fontWeight: 680,
           fontSize:
-            language === "RU"
-              ? "min(44px, calc((100vw - 3rem) / 7.2))"
-              : language === "HY"
-                ? "min(44px, calc((100vw - 3rem) / 7.4))"
-                : "44px",
+            language === "HY"
+              ? "min(44px, calc((100vw - 3rem) / 9.8))"
+              : "min(44px, calc((100vw - 3rem) / 8.2))",
           lineHeight: 1.1,
         }}
       >
@@ -519,6 +547,23 @@ export default function UltraSlimsSection({ buttonHref }: UltraSlimsSectionProps
           </div>
         ))}
       </div>
+
+      {/* Over the room the row has under its cards for their shadows (`relative z-10`, so
+          it can be clicked). */}
+      <button
+        ref={selectRef}
+        type="button"
+        onClick={onSelectCigarette}
+        style={{
+          fontWeight: 500,
+          letterSpacing: "0.1em",
+          textTransform: "uppercase",
+          ...BUTTON_EDGE,
+        }}
+        className="ultra-slims-select relative z-10 mx-auto mt-5 flex h-[42px] w-fit min-w-[228px] shrink-0 items-center justify-center whitespace-nowrap rounded-[8px] bg-[#dcc090] px-4 font-montserrat text-[15px] text-[#122a26] transition-colors hover:bg-[#d3b57c]"
+      >
+        {t("popularSizes.button")}
+      </button>
     </section>
   );
 }

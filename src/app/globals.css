@@ -1180,8 +1180,16 @@ body:has(.personalization-page) .site-footer {
     top: -20px;
   }
 
+  /* The row of packs follows the text; the room left over is shared above the heading
+     (see below) and under the row, so the text is as near the packs on a tall phone as on
+     a short one. */
   .popular-sizes-section > .popular-sizes-strip {
+    margin-top: 0;
     margin-bottom: auto;
+    padding-top: 48px;
+    /* Drawn 32px higher than that. */
+    position: relative;
+    top: -32px;
   }
 
   .personalization-card {
@@ -1420,13 +1428,14 @@ body:has(.personalization-page) .site-footer {
      instead of 70%), and its content (about 30rem tall) is in the middle of it.
      The button is 2.5rem under the text and the row of packs 3.5rem under the
      button. */
+  /* Then 2.5rem less at the top and at the bottom. */
   .popular-sizes-section {
-    height: min(85vh, 54rem);
-    padding-top: clamp(3rem, calc((min(85vh, 54rem) - 30rem) / 2), 9rem);
+    height: calc(min(85vh, 54rem) - 5rem);
+    padding-top: clamp(1.5rem, calc((min(85vh, 54rem) - 25rem) / 2 - 2.5rem), 8.5rem);
   }
 
   .popular-sizes-strip {
-    margin-top: 3.5rem;
+    margin-top: 4rem;
   }
 
   .popular-sizes-button {
@@ -1482,6 +1491,29 @@ body:has(.personalization-page) .site-footer {
     height: 34px;
     margin-top: 4px;
     white-space: nowrap;
+  }
+
+  /* The pack under the mouse (or reached with the keyboard) grows, from the line it
+     stands on; its name stays. */
+  .popular-sizes-static-art img {
+    transform-origin: 50% 100%;
+    transition: transform 0.25s ease;
+  }
+
+  .popular-sizes-static-item a:focus-visible .popular-sizes-static-art img {
+    transform: scale(1.15);
+  }
+
+  @media (hover: hover) {
+    .popular-sizes-static-item a:hover .popular-sizes-static-art img {
+      transform: scale(1.15);
+    }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .popular-sizes-static-art img {
+      transition: none;
+    }
   }
 
   .personalization-card {
@@ -3070,23 +3102,22 @@ html[lang] .popular-sizes-section > p {
    not 76; it was 20px less on each side, then 20px more, then 20px more). The gaps inside it are
    as they were. A tablet and larger are not changed. */
 @media not all and (min-width: 744px) and (min-height: 500px) {
+  /* Then 24px less at the top and at the bottom (the section 48px less, the paddings 38px
+     and 16px, not 62px and 40px). */
   .popular-sizes-section {
-    height: max(calc(80vh - 90px), 596px);
-    padding-top: 62px;
+    height: max(calc(80vh - 138px), 548px);
+    padding-top: 38px;
+    padding-bottom: 16px;
   }
 
-  /* The heading is the same distance from the top of the section as the row of cards in Ultra
-     Slims is from the bottom of its section (52px, the same on every phone): its place does not
-     depend on the height of the content (the auto margin made it different in each language),
-     and the 62px of padding is 52 + the 20px that the heading is drawn higher (see above) - the
-     10px it is pushed lower (the Armenian heading has 5px more of lift, so it is 5px lower
-     in the rule below). */
+  /* The heading takes half of the room left over above it (the other half is under the
+     row of packs). */
   .popular-sizes-section > h2 {
-    margin-top: 0 !important;
+    margin-top: auto !important;
   }
 
   html[lang="hy"] .popular-sizes-section {
-    padding-top: 67px;
+    padding-top: 43px;
   }
 
   /* About, phone: the section is 100px taller at the top (white, above the bag's video; it was
@@ -3161,24 +3192,25 @@ html[lang] .popular-sizes-section > p {
      button or the packs, and does not touch the scroll reveal, which moves with `transform`). */
   html[lang] .popular-sizes-section > p {
     font-size: 14px !important;
-    translate: 0 30px;
+    translate: 0 -2px;
   }
 
-  /* Then the heading and the text were pushed 10px lower again: the heading is 10px lower (the
-     Armenian one keeps its 5px lift, so it is 5px lower in all) and the text 20px lower. */
+  /* The heading is drawn 20px higher than the text under it is (the Armenian one 5px more):
+     with the 20px both are drawn higher (see above), these two values leave about 38px
+     between the text and the pack in the middle, on every phone. */
   html[lang] .popular-sizes-section > h2 {
-    translate: 0 10px;
+    translate: 0 -22px;
   }
 
   html[lang="hy"] .popular-sizes-section > h2 {
-    translate: 0 5px;
+    translate: 0 -27px;
   }
 }
 
 @supports (-webkit-touch-callout: none) {
   @media (max-width: 743px) {
     .popular-sizes-section {
-      height: max(calc(100vh - 90px), 596px);
+      height: max(calc(100vh - 138px), 548px);
     }
   }
 }

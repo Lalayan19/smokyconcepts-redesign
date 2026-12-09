@@ -5,6 +5,7 @@ import { useEffect, useState, type CSSProperties } from "react";
 import { useTranslations } from "next-intl";
 
 import caseIcon from "@/assets/icons/case.svg";
+import SheetBottomBar from "@/components/SheetBottomBar";
 import { useSwipeSheet } from "@/hooks/useSwipeSheet";
 
 const FONTS = [
@@ -81,6 +82,7 @@ export default function CustomizeModal({
   const font = FONTS[fontNav.current];
   const {
     mounted,
+    closing,
     sheetRef,
     contentRef,
     sheetStyle,
@@ -112,12 +114,13 @@ export default function CustomizeModal({
   if (!mounted) return null;
 
   return (
+    <>
     <div className="fixed inset-0 z-[110] flex items-end justify-center sm:items-center sm:p-4 sm:pt-20">
       <button
         type="button"
         aria-label="Close"
         onClick={requestClose}
-        className={`absolute inset-0 z-0 bg-black/60 ${backdropClassName}`}
+        className={`absolute inset-0 z-0 bg-black/60 max-sm:bottom-3 ${backdropClassName}`}
       />
 
       <div
@@ -125,7 +128,7 @@ export default function CustomizeModal({
         role="dialog"
         aria-modal="true"
         style={sheetStyle}
-        className={`relative z-10 sheet-height flex w-full max-w-[40rem] flex-col overflow-hidden rounded-t-[1.75rem] bg-white shadow-[0_-20px_60px_rgba(0,0,0,0.25)] sm:rounded-[1.75rem] sm:shadow-[0_20px_60px_rgba(0,0,0,0.25)] ${modalAnimation}`}
+        className={`relative z-10 customize-sheet-height flex w-full max-w-[40rem] flex-col overflow-hidden rounded-t-[1.75rem] bg-white shadow-[0_-20px_60px_rgba(0,0,0,0.25)] sm:rounded-[1.75rem] sm:shadow-[0_20px_60px_rgba(0,0,0,0.25)] ${modalAnimation}`}
       >
         {/* Closes the modal: at the top right, on a laptop and desktop only (a phone
             pulls the sheet down by its handle, a tablet taps outside). */}
@@ -354,5 +357,7 @@ export default function CustomizeModal({
         </div>
       </div>
     </div>
+    <SheetBottomBar closing={closing} className="bg-white" />
+    </>
   );
 }

@@ -12,6 +12,7 @@ import {
   type Brand,
   type BrandProduct,
 } from "@/data/cigaretteBrands";
+import SheetBottomBar from "@/components/SheetBottomBar";
 import { useSwipeSheet } from "@/hooks/useSwipeSheet";
 
 // What is chosen at the end: the cigarette, its brand, and the size it is in.
@@ -44,15 +45,15 @@ function brandNamedIn(text: string): Brand | null {
 const ROW_HEIGHT = 72;
 const LABEL_H = 28;
 
-// The height of a phone's sheet: 69% of the screen when the keyboard is not up (it
-// starts about a third of the way down), and when the keyboard takes the bottom of
+// The height of a phone's sheet: 80% of the screen when the keyboard is not up (as
+// tall as the customize sheet, see `.customize-sheet-height`), and when the keyboard takes the bottom of
 // the screen, the part that is in view less 4.5rem: the site's header is 4rem tall,
 // fixed to the top of the screen and over everything, so the sheet stops 0.5rem
 // under it and never goes up behind it. (`100%` is the part of the screen that is in
 // view, over the keyboard: the sheet's parent is as tall as that; `dvh` does not
 // shrink when the keyboard comes up.) With 412px in view over the keyboard there is
 // room for the field, the label and three whole rows; with less, the third is cut.
-const SHEET_HEIGHT = "min(69dvh, calc(100% - 4.5rem))";
+const SHEET_HEIGHT = "min(80dvh, calc(100% - 4.5rem))";
 
 // A laptop and larger (the same screens as the "laptop and up" rules in globals.css).
 const DESKTOP_QUERY = "(min-width: 1024px) and (min-height: 500px)";
@@ -363,7 +364,7 @@ function BrandSelectorSheet({
         ? "animate-modal-scale-out"
         : "animate-modal-scale-in"
       : closing
-        ? "animate-size-modal-panel-out"
+        ? "animate-sheet-panel-out"
         : "animate-size-modal-panel-in";
 
   useEffect(() => {
@@ -496,6 +497,7 @@ function BrandSelectorSheet({
         : t("recommendedBrands");
 
   return (
+    <>
     <div
       className="size-modal-root brand-modal-root fixed inset-0 z-[110] flex items-end justify-center text-left sm:items-center sm:p-4 sm:pt-20"
       style={keyboardUp && area ? { top: area.top, height: area.height, bottom: "auto" } : undefined}
@@ -504,7 +506,7 @@ function BrandSelectorSheet({
         type="button"
         aria-label="Close"
         onClick={requestClose}
-        className={`absolute inset-0 z-0 bg-black/60 ${backdropClassName}`}
+        className={`absolute inset-0 z-0 bg-black/60 max-sm:bottom-3 ${backdropClassName}`}
       />
 
       <div
@@ -709,5 +711,7 @@ function BrandSelectorSheet({
         )}
       </div>
     </div>
+    <SheetBottomBar closing={closing} className="bg-[#efefef]" />
+    </>
   );
 }

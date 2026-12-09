@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useEffect } from "react";
 import { useTranslations } from "next-intl";
 
+import SheetBottomBar from "@/components/SheetBottomBar";
 import { useSwipeSheet } from "@/hooks/useSwipeSheet";
 
 export type MenuLink = { href: string; label: string };
@@ -156,6 +157,7 @@ export default function MobileMenuSheet({
   const t = useTranslations("Header");
   const {
     mounted,
+    closing,
     sheetRef,
     contentRef,
     sheetStyle,
@@ -178,12 +180,13 @@ export default function MobileMenuSheet({
   if (!mounted) return null;
 
   return (
+    <>
     <div className="mobile-menu-sheet fixed inset-0 z-[110] flex items-end justify-center text-left sm:items-center sm:p-4 sm:pt-20 md:hidden">
       <button
         type="button"
         aria-label="Close menu"
         onClick={requestClose}
-        className={`absolute inset-0 z-0 bg-black/60 ${backdropClassName}`}
+        className={`absolute inset-0 z-0 bg-black/60 max-sm:bottom-3 ${backdropClassName}`}
       />
 
       <div
@@ -261,5 +264,7 @@ export default function MobileMenuSheet({
         </div>
       </div>
     </div>
+    <SheetBottomBar closing={closing} className="bg-brand-dark" />
+    </>
   );
 }

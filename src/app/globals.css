@@ -79,6 +79,16 @@
   animation: size-modal-backdrop-out 0.28s ease-in both;
 }
 
+/* How the cigarette, customize and menu sheets close (the dark layer and the panel
+   of a tablet): quicker than the others' (see CLOSE_MS in useSwipeSheet.ts). */
+.animate-sheet-backdrop-out {
+  animation: size-modal-backdrop-out 0.2s ease-in both;
+}
+
+.animate-sheet-panel-out {
+  animation: size-modal-panel-out 0.22s cubic-bezier(0.4, 0, 1, 1) both;
+}
+
 @keyframes modal-scale-in {
   0% {
     opacity: 0;
@@ -949,6 +959,20 @@ body:has(.personalization-scrub) {
 .float-field select:valid + label {
   transform: translateY(-17px);
   font-size: 11px;
+}
+
+/* The customize sheet on a phone: 80% of the screen, as tall as the cigarette sheet
+   (see SHEET_HEIGHT in BrandSelectorModal.tsx); from `sm` it is as `.sheet-height`. */
+.customize-sheet-height {
+  height: 80vh;
+  height: 80dvh;
+}
+
+@media (min-width: 40rem) {
+  .customize-sheet-height {
+    height: 72vh;
+    height: 72dvh;
+  }
 }
 
 /* The size and customize sheets: 86% of the screen's height (72% from `sm`).
@@ -3368,3 +3392,4 @@ html[lang] .popular-sizes-section > p {
     display: block;
   }
 }
+

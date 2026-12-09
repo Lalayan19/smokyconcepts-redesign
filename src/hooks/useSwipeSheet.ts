@@ -19,8 +19,8 @@ const CLOSE_VELOCITY = 0.55; // px/ms
 // How far a finger has to move before it counts as pulling the sheet down (or
 // as scrolling the list).
 const PULL_SLOP = 8;
-const CLOSE_MS = 300;
-const CLOSE_UNMOUNT_DELAY = 340;
+const CLOSE_MS = 200;
+const CLOSE_UNMOUNT_DELAY = 240;
 const SETTLE_TRANSITION = "transform 380ms cubic-bezier(0.22, 1, 0.36, 1)";
 const CLOSE_TRANSITION = `transform ${CLOSE_MS}ms cubic-bezier(0.4, 0, 1, 1)`;
 
@@ -52,7 +52,7 @@ type UseSwipeSheetOptions = {
 export function useSwipeSheet({ open, onClose }: UseSwipeSheetOptions) {
   const dialog = useSyncExternalStore(subscribeDialog, getDialog, getServerDialog);
   const [mounted, setMounted] = useState(open);
-  const [closing, setClosing] = useState(false);
+  const [closingState, setClosing] = useState(false);
   const [entered, setEntered] = useState(false);
   const [offset, setOffset] = useState(0);
   const [dragging, setDragging] = useState(false);
@@ -64,6 +64,11 @@ export function useSwipeSheet({ open, onClose }: UseSwipeSheetOptions) {
   const dragStartY = useRef(0);
   const dragStartOffset = useRef(0);
   const dragStartTime = useRef(0);
+
+  // Closing from the very first moment `open` is false, not only once the effect
+  // below has said so: in between, the sheet was taken for one that had not come in
+  // yet and jumped off the screen, with no slide.
+  const closing = closingState || (mounted && !open);
 
   useEffect(() => {
     if (open) {
@@ -284,7 +289,8 @@ export function useSwipeSheet({ open, onClose }: UseSwipeSheetOptions) {
   } else if (dragging) {
     sheetStyle = { transform: `translateY(${offset}px)`, transition: "none" };
   } else if (closing) {
-    sheetStyle = { transform: `translateY(${offset}px)`, transition: CLOSE_TRANSITION };
+    // From where it is (a finger may have pulled it part of the way) to out of view.
+    sheetStyle = { transform: "translateY(100%)", transition: CLOSE_TRANSITION };
   } else {
     sheetStyle = { transform: `translateY(${offset}px)`, transition: SETTLE_TRANSITION };
   }
@@ -305,7 +311,7 @@ export function useSwipeSheet({ open, onClose }: UseSwipeSheetOptions) {
     dragging,
     sheetStyle,
     backdropClassName: closing
-      ? "animate-size-modal-backdrop-out"
+      ? "animate-sheet-backdrop-out"
       : "animate-size-modal-backdrop-in",
     handleProps: {
       onPointerDown,

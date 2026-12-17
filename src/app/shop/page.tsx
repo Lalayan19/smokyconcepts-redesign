@@ -9,6 +9,7 @@ import { useTranslations } from "next-intl";
 import { COLLECTION_KEYS } from "@/data/collectionKeys";
 import ShopProductCard from "@/components/ShopProductCard";
 import BrandSelectorModal from "@/components/BrandSelectorModal";
+import { primeKeyboard } from "@/hooks/useKeyboardSheet";
 import { PRODUCT_CATEGORIES } from "@/data/products";
 import atelierCoin from "@/assets/images/covered_collections_section/atelier.png";
 import classicCoin from "@/assets/images/covered_collections_section/classic.png";
@@ -175,7 +176,10 @@ function ShopContent() {
         <div className="shop-filter-row mt-6 flex items-center gap-2.5">
           <button
             type="button"
-            onClick={() => setSizeModalOpen(true)}
+            onClick={() => {
+              primeKeyboard();
+              setSizeModalOpen(true);
+            }}
             style={{ height: 36, padding: "0 14px", fontSize: 13, borderRadius: 8 }}
             className="flex-1 truncate bg-[#dcc090] text-left font-semibold text-[#122a26] shadow-[0_4px_22.5px_rgba(0,0,0,0.08)] transition-colors hover:bg-[#d3b57c]"
           >

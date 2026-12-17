@@ -17,6 +17,7 @@ import ProductGallery from "@/components/ProductGallery";
 import SameSizeProducts from "@/components/SameSizeProducts";
 import ShopByCategory from "@/components/ShopByCategory";
 import BrandSelectorModal from "@/components/BrandSelectorModal";
+import { primeKeyboard } from "@/hooks/useKeyboardSheet";
 import {
   findProductBySlug,
   formatPrice,
@@ -48,14 +49,6 @@ function ChevronRightIcon({ className }: { className?: string }) {
         strokeLinecap="round"
         strokeLinejoin="round"
       />
-    </svg>
-  );
-}
-
-function XIcon({ className }: { className?: string }) {
-  return (
-    <svg viewBox="0 0 24 24" fill="none" className={className} aria-hidden="true">
-      <path d="M6 6l12 12M18 6L6 18" stroke="currentColor" strokeWidth="2" strokeLinecap="round" />
     </svg>
   );
 }
@@ -199,7 +192,10 @@ export default function ProductPage() {
 
           <button
             type="button"
-            onClick={() => setSizeModalOpen(true)}
+            onClick={() => {
+              primeKeyboard();
+              setSizeModalOpen(true);
+            }}
             className="flex h-14 w-full items-center justify-between gap-3 rounded-2xl bg-[#dcc090] px-5 text-left shadow-[0_2px_8px_rgba(0,0,0,0.12)] transition-transform active:scale-[0.98]"
           >
             <span className="flex min-w-0 flex-col gap-0.5">
@@ -231,43 +227,22 @@ export default function ProductPage() {
                       : "border-[#dcc090] text-[#dcc090]"
                   }`}
                 >
-                  <span className="flex items-center gap-2.5">
+                  <span className="flex shrink-0 items-center gap-2.5">
                     <PencilIcon className="h-4 w-4" />
                     <span className="text-xs font-extrabold tracking-[0.14em] uppercase">
                       {product.collection === "Atelier" ? "Personalize" : t("customize")}
                     </span>
                   </span>
-                  {/* What customizing costs on top, for the Classic collection:
-                      inside the button, before the arrow, on every screen. */}
-                  {product.collection === "Classic" && (
-                    <span className="ml-auto mr-3 whitespace-nowrap text-[14px] font-extrabold text-[#414141]">
-                      +{formatPrice(CLASSIC_CUSTOMIZE_FEE)}
+                  {/* The text they typed, once it is saved: inside the button, before the
+                      arrow. (A long one is cut short with "…".) */}
+                  {customization?.text && (
+                    <span className="mr-3 ml-auto min-w-0 truncate pl-3 text-[14px] font-extrabold text-[#414141]">
+                      {customization.text}
                     </span>
                   )}
                   <ChevronRightIcon className="h-4 w-4" />
                 </button>
               </div>
-              {customization?.text && (
-                <div className="mt-3 flex items-center justify-between gap-2 rounded-2xl bg-[#dcc090]/10 px-4 py-3">
-                  <p className="min-w-0 text-sm leading-snug text-[#414141]">
-                    Customized: <span className="font-bold">“{customization.text}”</span> —{" "}
-                    {customization.font}
-                  </p>
-                  {/* Cancels the customization (and so the extra cost). It is
-                      taller than the text and sits partly in the box's padding
-                      (the negative margins), so the text keeps its room and the
-                      box keeps the height it had. */}
-                  <button
-                    type="button"
-                    aria-label="Cancel customization"
-                    onClick={() => setCustomization(null)}
-                    className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full text-[#414141]/60 transition-colors hover:bg-black/5 hover:text-[#414141]"
-                    style={{ margin: "-2px -8px -2px 0" }}
-                  >
-                    <XIcon className="h-4 w-4" />
-                  </button>
-                </div>
-              )}
             </div>
           }
           <div className="h-px bg-black/5" />

@@ -10,6 +10,7 @@ import bagIcon from "@/assets/icons/bag.svg";
 import currencyIcon from "@/assets/icons/currency-banknote.svg";
 import globeIcon from "@/assets/icons/globe.svg";
 import MobileMenuSheet from "@/components/MobileMenuSheet";
+import { pageRelease } from "@/hooks/useKeyboardSheet";
 import { useLocale, useTranslations } from "next-intl";
 import { setLanguage as saveLanguage } from "@/i18n/actions";
 
@@ -130,9 +131,49 @@ export default function Header() {
     return () => document.removeEventListener("mousedown", handleClickOutside);
   }, []);
 
+  // On a phone the header goes up out of view while the page is scrolled down, and comes
+  // back as soon as it is scrolled up. Not on Personalization: its film is pinned under
+  // the header, and would leave a gap where the header was.
+  const [hidden, setHidden] = useState(false);
+  useEffect(() => {
+    if (pathname === "/personalization") return;
+    const phone = window.matchMedia("not all and (min-width: 744px) and (min-height: 500px)");
+    let last = window.scrollY;
+    const onScroll = () => {
+      // An open sheet holds the page still by making the body fixed: the jumps that
+      // makes are not the visitor scrolling. Nor is what comes just after it has closed:
+      // an iPhone can report the top of the page for a moment before the place the page
+      // is put back to (the header came out and went again), and moves it a little as
+      // its keyboard goes away.
+      if (document.body.style.position === "fixed") return;
+      if (performance.now() - pageRelease.at < 600) return;
+      // Without the bounce past the two ends of the page (an iPhone's).
+      const end = document.documentElement.scrollHeight - window.innerHeight;
+      const y = Math.max(0, Math.min(window.scrollY, end));
+      // Always there at the top of the page, over the header's own height.
+      if (!phone.matches || y <= 64) {
+        setHidden(false);
+      } else if (Math.abs(y - last) < 6) {
+        return; // too little to tell which way
+      } else {
+        setHidden(y > last);
+      }
+      last = y;
+    };
+    window.addEventListener("scroll", onScroll, { passive: true });
+    return () => {
+      window.removeEventListener("scroll", onScroll);
+      setHidden(false); // another page starts with its header
+    };
+  }, [pathname]);
+
   return (
     <>
-    <header className="fixed inset-x-0 top-0 z-[999999999999] w-full bg-brand-dark">
+    <header
+      className={`fixed inset-x-0 top-0 z-[999999999999] w-full bg-brand-dark transition-transform duration-200 ease-out ${
+        hidden ? "-translate-y-full" : "translate-y-0"
+      }`}
+    >
       <div className="site-header-inner px-4 py-3 md:px-8 xl:px-[120px]">
         <div className="relative flex h-10 items-center justify-between">
           <Link href="/" className="shrink-0" onClick={() => setMenuOpen(false)}>

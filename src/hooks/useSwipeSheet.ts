@@ -47,9 +47,11 @@ function releasePointerCaptureSafe(el: EventTarget | null, pointerId: number) {
 type UseSwipeSheetOptions = {
   open: boolean;
   onClose: () => void;
+  // False: the sheet cannot be pulled down to close it (it has a button for that).
+  swipe?: boolean;
 };
 
-export function useSwipeSheet({ open, onClose }: UseSwipeSheetOptions) {
+export function useSwipeSheet({ open, onClose, swipe = true }: UseSwipeSheetOptions) {
   const dialog = useSyncExternalStore(subscribeDialog, getDialog, getServerDialog);
   const [mounted, setMounted] = useState(open);
   const [closingState, setClosing] = useState(false);
@@ -76,8 +78,13 @@ export function useSwipeSheet({ open, onClose }: UseSwipeSheetOptions) {
       setClosing(false);
       setOffset(0);
       setEntered(false);
-      const timer = setTimeout(() => setEntered(true), 20);
-      return () => clearTimeout(timer);
+      // The slide starts only once the sheet has been drawn below the screen (two
+      // frames): with a fixed wait, a slow phone had not drawn it yet and the sheet
+      // appeared all at once.
+      let frame = requestAnimationFrame(() => {
+        frame = requestAnimationFrame(() => setEntered(true));
+      });
+      return () => cancelAnimationFrame(frame);
     } else if (mounted) {
       setClosing(true);
       setEntered(false);
@@ -210,7 +217,7 @@ export function useSwipeSheet({ open, onClose }: UseSwipeSheetOptions) {
   // (The content is `overscroll-contain`, so nothing else moves while this
   // happens and the move can be cancelled.)
   useEffect(() => {
-    if (!mounted || dialog) return;
+    if (!mounted || dialog || !swipe) return;
     const content = contentRef.current;
     if (!content) return;
 
@@ -273,7 +280,7 @@ export function useSwipeSheet({ open, onClose }: UseSwipeSheetOptions) {
       content.removeEventListener("touchend", onTouchEnd);
       content.removeEventListener("touchcancel", onTouchEnd);
     };
-  }, [mounted, dialog, settleAfterDrag]);
+  }, [mounted, dialog, swipe, settleAfterDrag]);
 
   const requestClose = useCallback(() => {
     if (dragging) return;

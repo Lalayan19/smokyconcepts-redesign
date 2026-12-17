@@ -12,7 +12,14 @@ import {
   type Brand,
   type BrandProduct,
 } from "@/data/cigaretteBrands";
-import SheetBottomBar from "@/components/SheetBottomBar";
+import EditableLine from "@/components/EditableLine";
+import SheetBottomBar, { SheetTopBar } from "@/components/SheetBottomBar";
+import {
+  hasStandIn,
+  releaseStandIn,
+  useBodyScrollLock,
+  useVisibleArea,
+} from "@/hooks/useKeyboardSheet";
 import { useSwipeSheet } from "@/hooks/useSwipeSheet";
 
 // What is chosen at the end: the cigarette, its brand, and the size it is in.
@@ -45,15 +52,14 @@ function brandNamedIn(text: string): Brand | null {
 const ROW_HEIGHT = 72;
 const LABEL_H = 28;
 
-// The height of a phone's sheet: 80% of the screen when the keyboard is not up (as
-// tall as the customize sheet, see `.customize-sheet-height`), and when the keyboard takes the bottom of
-// the screen, the part that is in view less 4.5rem: the site's header is 4rem tall,
-// fixed to the top of the screen and over everything, so the sheet stops 0.5rem
-// under it and never goes up behind it. (`100%` is the part of the screen that is in
-// view, over the keyboard: the sheet's parent is as tall as that; `dvh` does not
-// shrink when the keyboard comes up.) With 412px in view over the keyboard there is
-// room for the field, the label and three whole rows; with less, the third is cut.
-const SHEET_HEIGHT = "min(80dvh, calc(100% - 4.5rem))";
+// The height of a phone's sheet: the whole screen, over the site's header, with the
+// keyboard up or not (only what is in it moves out of the keyboard's way).
+const SHEET_HEIGHT = "100%";
+
+// The end of the sheet that is behind the keyboard. An iPhone's Safari lays a light
+// shade of its own over that part of the page (most just under the sheet), so it is
+// painted that much lighter than the sheet (#efefef), to look the same.
+const UNDER_KEYBOARD = "linear-gradient(#f7f7f7 0, #f3f3f3 2rem, #f2f2f2 6rem, #efefef 9rem)";
 
 // A laptop and larger (the same screens as the "laptop and up" rules in globals.css).
 const DESKTOP_QUERY = "(min-width: 1024px) and (min-height: 500px)";
@@ -103,19 +109,8 @@ function ChevronIcon({ className }: { className?: string }) {
   );
 }
 
-// The search field. It is not an `<input>` but a line of editable text: a phone's
-// browser puts its bar of saved passwords, cards and addresses (the key, card and
-// pin above the keyboard) over the keyboard for every text input, whatever
-// `autocomplete` says, and it has nothing to offer for a box that is not a form
-// field. It is typed in, pasted into, and tapped like an input, and it is only ever
-// one line of plain text.
-function SearchField({
-  fieldRef,
-  value,
-  onChange,
-  onEnter,
-  onFocusChange,
-}: {
+// The search field (see EditableLine.tsx for why it is not an `<input>`).
+function SearchField(props: {
   fieldRef: React.RefObject<HTMLDivElement | null>;
   value: string;
   onChange: (value: string) => void;
@@ -123,77 +118,16 @@ function SearchField({
   onFocusChange: (focused: boolean) => void;
 }) {
   const t = useTranslations("Shop");
-  // What is shown follows `value` when it is changed from outside (a brand was
-  // chosen, the field was cleared); what is typed is already in the box.
-  useEffect(() => {
-    const field = fieldRef.current;
-    if (!field || field.textContent === value) return;
-    field.textContent = value;
-    if (document.activeElement === field) {
-      const range = document.createRange();
-      range.selectNodeContents(field);
-      range.collapse(false);
-      const selection = window.getSelection();
-      selection?.removeAllRanges();
-      selection?.addRange(range);
-    }
-  }, [fieldRef, value]);
-
-  // The Enter key of a phone's keyboard does not always come as a key press, but
-  // always as a new line being typed (which is stopped: it is one line).
-  useEffect(() => {
-    const field = fieldRef.current;
-    if (!field) return;
-    const onBeforeInput = (e: InputEvent) => {
-      if (e.inputType === "insertParagraph" || e.inputType === "insertLineBreak") {
-        e.preventDefault();
-        onEnter();
-      } else if (e.inputType === "insertFromDrop") {
-        e.preventDefault();
-      }
-    };
-    field.addEventListener("beforeinput", onBeforeInput);
-    return () => field.removeEventListener("beforeinput", onBeforeInput);
-  }, [fieldRef, onEnter]);
-
   return (
-    <div
-      ref={fieldRef}
+    <EditableLine
+      {...props}
+      label={t("search")}
+      placeholder={t("search")}
       role="searchbox"
-      aria-label={t("search")}
-      aria-multiline="false"
-      contentEditable
-      suppressContentEditableWarning
-      data-placeholder={t("search")}
       inputMode="search"
       enterKeyHint="search"
       autoCorrect="off"
       autoCapitalize="none"
-      spellCheck={false}
-      onFocus={() => onFocusChange(true)}
-      onBlur={() => onFocusChange(false)}
-      onInput={(e) => {
-        const field = e.currentTarget;
-        // An emptied box can keep a stray line break, which would hide the
-        // placeholder.
-        if (!field.textContent) field.innerHTML = "";
-        onChange(field.textContent ?? "");
-      }}
-      onKeyDown={(e) => {
-        if (e.key === "Enter") {
-          e.preventDefault();
-          onEnter();
-        }
-      }}
-      onPaste={(e) => {
-        // Only the text of what is pasted, on one line.
-        e.preventDefault();
-        const pasted = e.clipboardData.getData("text/plain").replace(/\s+/g, " ");
-        document.execCommand("insertText", false, pasted);
-      }}
-      // 16px, not smaller: an iPhone zooms the whole page in when a field under
-      // 16px gets focus, and does not always zoom back out.
-      style={{ fontSize: 16 }}
       className="brand-search-field block h-12 w-full cursor-text overflow-hidden rounded-full border border-black/10 bg-white pr-11 pl-11 leading-[46px] font-medium whitespace-nowrap text-[#414141] outline-none focus-visible:border-[#dcc090] focus-visible:ring-2 focus-visible:ring-[#dcc090]/40 [-webkit-user-select:text] [user-select:text]"
     />
   );
@@ -223,81 +157,11 @@ function Tile({ brand, size = 56 }: { brand?: string; size?: number }) {
   );
 }
 
-// The part of the screen that is really in view: a phone's keyboard covers the
-// bottom of the page without making the page any shorter, so the sheet follows the
-// visible part (above the keyboard) and not the page. `keyboard` is true while the
-// part in view is much shorter than the page, which is what a keyboard does.
-function useVisibleArea(active: boolean) {
-  const [area, setArea] = useState<{
-    top: number;
-    height: number;
-    keyboard: boolean;
-  } | null>(null);
-  useEffect(() => {
-    const viewport = window.visualViewport;
-    if (!active || !viewport) return;
-    let settle: number | undefined;
-    const update = () => {
-      const keyboard = window.innerHeight - viewport.height > 120;
-      setArea({ top: viewport.offsetTop, height: viewport.height, keyboard });
-      // An iPhone's browser can leave the screen moved down a little after the
-      // keyboard has gone (the page behind the sheet looks scrolled): the page is
-      // put back (it is fixed in place while the sheet is open, so it is at the top).
-      if (!keyboard && viewport.offsetTop > 0) window.scrollTo(0, 0);
-    };
-    // The size is reported while the keyboard is still moving, and the last report
-    // is not always the final one: read it again when it has stopped.
-    const onChange = () => {
-      update();
-      window.clearTimeout(settle);
-      settle = window.setTimeout(update, 350);
-    };
-    update();
-    viewport.addEventListener("resize", onChange);
-    viewport.addEventListener("scroll", onChange);
-    return () => {
-      window.clearTimeout(settle);
-      viewport.removeEventListener("resize", onChange);
-      viewport.removeEventListener("scroll", onChange);
-    };
-  }, [active]);
-  return area;
-}
-
-// The page behind a phone's sheet stays where it is. `overflow: hidden` on the body
-// does not stop an iPhone's browser from scrolling it (or from showing it moved,
-// behind the sheet, once the keyboard has come and gone), so while the sheet is
-// open the body is fixed in place, at the point it was scrolled to, and let go
-// (and scrolled back there) when the sheet goes.
-function useBodyScrollLock(active: boolean) {
-  useEffect(() => {
-    if (!active) return;
-    const { body } = document;
-    const scrollY = window.scrollY;
-    const saved = {
-      position: body.style.position,
-      top: body.style.top,
-      left: body.style.left,
-      right: body.style.right,
-      width: body.style.width,
-    };
-    body.style.position = "fixed";
-    body.style.top = `-${scrollY}px`;
-    body.style.left = "0";
-    body.style.right = "0";
-    body.style.width = "100%";
-    return () => {
-      Object.assign(body.style, saved);
-      window.scrollTo({ top: scrollY, left: 0, behavior: "instant" });
-    };
-  }, [active]);
-}
-
 // The sheet itself (how it comes up, closes and is pulled down) is the same as the
 // other sheets'; what is in it is only there while it is open, so it opens clean
 // every time.
 export default function BrandSelectorModal({ open, onClose, onApply }: BrandSelectorModalProps) {
-  const sheet = useSwipeSheet({ open, onClose });
+  const sheet = useSwipeSheet({ open, onClose, swipe: false });
   if (!sheet.mounted) return null;
   return <BrandSelectorSheet sheet={sheet} onApply={onApply} />;
 }
@@ -340,17 +204,33 @@ function BrandSelectorSheet({
     dialog,
     closing,
     backdropClassName,
-    handleProps,
     requestClose,
   } = sheet;
   useBodyScrollLock(!dialog);
-  const [fieldFocused, setFieldFocused] = useState(false);
-  const area = useVisibleArea(!dialog);
+  // Opened by a tap on a phone, the keyboard is coming up already (see primeKeyboard).
+  const [fieldFocused, setFieldFocused] = useState(hasStandIn);
+  // The field takes the keyboard over once the sheet has come in.
+  useEffect(() => {
+    if (!hasStandIn()) return;
+    const timer = window.setTimeout(() => {
+      inputRef.current?.focus({ preventScroll: true });
+      releaseStandIn();
+    }, 400);
+    return () => window.clearTimeout(timer);
+  }, []);
+  const area = useVisibleArea(!dialog && !closing);
   // The keyboard is up when the field has the focus and the part of the screen in
-  // view is much shorter than the page. Only then does the sheet follow the part in
-  // view; in every other case it is the whole screen (what the screen last said about
-  // its size is not always right, and the sheet would stop short of the bottom).
-  const keyboardUp = !dialog && fieldFocused && !!area?.keyboard;
+  // view is much shorter than the page. Only then is room left for it (what the
+  // screen last said about its size is not always right). A sheet that was closed
+  // with the keyboard up keeps that room while it slides away.
+  const keyboardUp = !dialog && (fieldFocused || closing) && !!area?.keyboard;
+  // The keyboard goes down together with the sheet, not after it.
+  useEffect(() => {
+    if (!closing || dialog) return;
+    releaseStandIn();
+    inputRef.current?.blur();
+    window.getSelection()?.removeAllRanges();
+  }, [closing, dialog]);
 
   // On a tablet the sheet is a panel that slides in from the right (see
   // `.size-modal-panel` in globals.css), not a sheet from the bottom. On a laptop and
@@ -500,13 +380,16 @@ function BrandSelectorSheet({
     <>
     <div
       className="size-modal-root brand-modal-root fixed inset-0 z-[110] flex items-end justify-center text-left sm:items-center sm:p-4 sm:pt-20"
-      style={keyboardUp && area ? { top: area.top, height: area.height, bottom: "auto" } : undefined}
+      style={{
+        // A phone's sheet covers the whole screen, the header too.
+        ...(dialog ? {} : { zIndex: 2147483647 }),
+      }}
     >
       <button
         type="button"
         aria-label="Close"
         onClick={requestClose}
-        className={`absolute inset-0 z-0 bg-black/60 max-sm:bottom-3 ${backdropClassName}`}
+        className={`absolute inset-0 z-0 ${dialog ? "bg-black/60" : "bg-transparent"} ${backdropClassName}`}
       />
 
       <div
@@ -517,17 +400,12 @@ function BrandSelectorSheet({
         style={{
           ...sheetStyle,
           ...(dialog ? {} : { height: SHEET_HEIGHT }),
+          ...(keyboardUp && area ? { paddingTop: area.top } : {}),
         }}
-        className={`size-modal-panel brand-modal-panel relative z-10 flex w-full max-w-[40rem] flex-col overflow-hidden rounded-t-[1.75rem] bg-[#efefef] shadow-[0_-20px_60px_rgba(0,0,0,0.25)] sm:rounded-[1.75rem] sm:shadow-[0_20px_60px_rgba(0,0,0,0.25)] ${panelAnimation}`}
+        className={`size-modal-panel brand-modal-panel relative z-10 flex w-full max-w-[40rem] flex-col overflow-hidden bg-[#efefef] shadow-[0_-20px_60px_rgba(0,0,0,0.25)] sm:rounded-[1.75rem] sm:shadow-[0_20px_60px_rgba(0,0,0,0.25)] ${panelAnimation}`}
       >
-        <div
-          {...handleProps}
-          className="sheet-handle flex shrink-0 touch-none justify-center py-3"
-        >
-          <div className="h-1 w-10 rounded-full bg-black/20" />
-        </div>
 
-        <div className="shrink-0 px-6 pt-1 sm:px-8 sm:pt-6">
+        <div className="shrink-0 px-6 pt-4 sm:px-8 sm:pt-6">
           <div className="flex items-center gap-3">
             <div className="relative min-w-0 flex-1" role="search">
               <SearchIcon className="pointer-events-none absolute top-1/2 left-4 z-10 h-5 w-5 -translate-y-1/2 text-[#9d9d9d]" />
@@ -550,15 +428,15 @@ function BrandSelectorSheet({
                 </button>
               )}
             </div>
-            {/* The panel of a tablet and larger has a button to close it (a
-                phone's sheet is closed by pulling it down). */}
+            {/* Closes the sheet. (The keyboard is left alone until it has.) */}
             <button
               type="button"
+              onMouseDown={keepFocus}
               onClick={requestClose}
               aria-label="Close"
-              className="size-modal-close hidden shrink-0 text-[#9d9d9d] transition-colors hover:text-[#414141]"
+              className="size-modal-close flex h-10 w-10 shrink-0 items-center justify-center rounded-full text-[#122a26] transition-transform active:scale-90"
             >
-              <CloseIcon className="h-8 w-8" />
+              <CloseIcon className="h-5 w-5" />
             </button>
           </div>
         </div>
@@ -709,8 +587,17 @@ function BrandSelectorSheet({
             </button>
           </div>
         )}
+
+        {keyboardUp && area && (
+          <div
+            aria-hidden="true"
+            className="shrink-0"
+            style={{ height: area.bottom, background: UNDER_KEYBOARD }}
+          />
+        )}
       </div>
     </div>
+    <SheetTopBar closing={closing} className="bg-[#efefef]" />
     <SheetBottomBar closing={closing} className="bg-[#efefef]" />
     </>
   );

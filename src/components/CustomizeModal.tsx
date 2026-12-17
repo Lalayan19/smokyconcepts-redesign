@@ -1,11 +1,13 @@
 "use client";
 
 import Image from "next/image";
-import { useEffect, useState, type CSSProperties } from "react";
+import { useEffect, useRef, useState, type CSSProperties } from "react";
 import { useTranslations } from "next-intl";
 
 import caseIcon from "@/assets/icons/case.svg";
-import SheetBottomBar from "@/components/SheetBottomBar";
+import EditableLine, { moveCaretToEnd } from "@/components/EditableLine";
+import SheetBottomBar, { SheetTopBar } from "@/components/SheetBottomBar";
+import { useBodyScrollLock } from "@/hooks/useKeyboardSheet";
 import { useSwipeSheet } from "@/hooks/useSwipeSheet";
 
 const FONTS = [
@@ -83,14 +85,61 @@ export default function CustomizeModal({
   const {
     mounted,
     closing,
+    dialog,
     sheetRef,
     contentRef,
     sheetStyle,
     modalAnimation,
     backdropClassName,
-    handleProps,
     requestClose,
-  } = useSwipeSheet({ open, onClose });
+  } = useSwipeSheet({ open, onClose, swipe: false });
+
+  // A phone's keyboard comes up over the sheet, and nothing in the sheet moves for it. An
+  // iPhone's browser moves the whole view to bring a tapped field to the middle of
+  // what is left of the screen, so on a phone the field that is typed in is an unseen
+  // one at the very top of the sheet (there is nothing to move to), and the box in its
+  // place only shows the text and a cursor. (What is typed is in the preview too.)
+  useBodyScrollLock(mounted && !dialog);
+  const fieldRef = useRef<HTMLDivElement>(null);
+  const [fieldFocused, setFieldFocused] = useState(false);
+  const typing = !dialog && fieldFocused;
+  const openKeyboard = () => {
+    const field = fieldRef.current;
+    if (!field) return;
+    field.focus({ preventScroll: true });
+    moveCaretToEnd(field);
+  };
+
+  // The keyboard goes down together with the sheet, not after it.
+  useEffect(() => {
+    if (!closing || dialog) return;
+    fieldRef.current?.blur();
+    window.getSelection()?.removeAllRanges();
+  }, [closing, dialog]);
+
+  // Nor does a finger move it while typing: dragging on a sheet that has nothing to
+  // scroll drags the whole view about.
+  useEffect(() => {
+    if (!typing) return;
+    const stop = (e: TouchEvent) => {
+      const content = contentRef.current;
+      if (content && content.scrollHeight > content.clientHeight) return;
+      // (A drag that starts on the field too: it would move the view all the same.)
+      if (e.cancelable) e.preventDefault();
+    };
+    document.addEventListener("touchmove", stop, { passive: false });
+    return () => document.removeEventListener("touchmove", stop);
+  }, [typing, contentRef]);
+
+  // An iPhone's browser can leave the view moved up after the keyboard has gone: it is
+  // put back.
+  useEffect(() => {
+    if (!mounted || closing || dialog || fieldFocused) return;
+    const timer = window.setTimeout(() => {
+      if (window.visualViewport && window.visualViewport.offsetTop > 0) window.scrollTo(0, 0);
+    }, 350);
+    return () => window.clearTimeout(timer);
+  }, [mounted, closing, dialog, fieldFocused]);
 
   // The arrows go round: after the last font comes the first, and the other way.
   const stepFont = (direction: 1 | -1) =>
@@ -107,48 +156,94 @@ export default function CustomizeModal({
       setFontNav(startFontNav(initial?.font));
       setBold(initial?.bold ?? false);
       setItalic(initial?.italic ?? false);
+      setFieldFocused(false);
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [open]);
 
   if (!mounted) return null;
 
+  const textField = (
+    <EditableLine
+      fieldRef={fieldRef}
+      value={text}
+      onChange={setText}
+      onEnter={() => fieldRef.current?.blur()}
+      onFocusChange={setFieldFocused}
+      label={t("customText")}
+      placeholder={t("textPlaceholder")}
+      maxLength={18}
+      inputMode="text"
+      enterKeyHint="done"
+      autoCapitalize="sentences"
+      className="custom-text-field h-12 min-w-0 flex-1 cursor-text overflow-hidden leading-[48px] whitespace-pre text-[#414141] outline-none [-webkit-user-select:text] [user-select:text]"
+    />
+  );
+
   return (
     <>
-    <div className="fixed inset-0 z-[110] flex items-end justify-center sm:items-center sm:p-4 sm:pt-20">
+    <div
+      className="fixed inset-0 z-[110] flex items-end justify-center sm:items-center sm:p-4 sm:pt-20"
+      // A phone's sheet covers the whole screen, the header too.
+      style={dialog ? undefined : { zIndex: 2147483647 }}
+    >
       <button
         type="button"
         aria-label="Close"
         onClick={requestClose}
-        className={`absolute inset-0 z-0 bg-black/60 max-sm:bottom-3 ${backdropClassName}`}
+        className={`absolute inset-0 z-0 ${dialog ? "bg-black/60" : "bg-transparent"} ${backdropClassName}`}
       />
 
       <div
         ref={sheetRef}
         role="dialog"
         aria-modal="true"
-        style={sheetStyle}
-        className={`relative z-10 customize-sheet-height flex w-full max-w-[40rem] flex-col overflow-hidden rounded-t-[1.75rem] bg-white shadow-[0_-20px_60px_rgba(0,0,0,0.25)] sm:rounded-[1.75rem] sm:shadow-[0_20px_60px_rgba(0,0,0,0.25)] ${modalAnimation}`}
+        // A phone: the whole screen, set here as for the cigarette sheet, and without the
+        // height class (an iPhone can go on using an older stylesheet, whose height and
+        // height limit left this sheet short of the top).
+        style={{
+          ...sheetStyle,
+          ...(dialog ? {} : { height: "100%" }),
+          ...(typing ? { touchAction: "none" } : {}),
+        }}
+        className={`relative z-10 ${dialog ? "customize-sheet-height" : ""} flex w-full max-w-[40rem] flex-col overflow-hidden bg-white shadow-[0_-20px_60px_rgba(0,0,0,0.25)] sm:rounded-[1.75rem] sm:shadow-[0_20px_60px_rgba(0,0,0,0.25)] ${modalAnimation}`}
       >
-        {/* Closes the modal: at the top right, on a laptop and desktop only (a phone
-            pulls the sheet down by its handle, a tablet taps outside). */}
+        {/* Closes the modal: at the top right, on a phone, a laptop and a desktop (a
+            tablet taps outside). */}
         <button
           type="button"
           aria-label="Close"
+          onMouseDown={(e) => e.preventDefault()}
           onClick={requestClose}
-          className="customize-close absolute top-1.5 right-3 z-20 hidden h-9 w-9 items-center justify-center rounded-full text-[#9d9d9d] transition-colors hover:bg-black/5 hover:text-[#414141]"
+          className={`customize-close absolute top-2 right-3 z-20 h-10 w-10 shrink-0 items-center justify-center rounded-full text-[#122a26] transition-transform active:scale-90 ${
+            dialog ? "hidden" : "flex"
+          }`}
         >
-          <svg viewBox="0 0 24 24" fill="none" className="h-6 w-6" aria-hidden="true">
+          <svg viewBox="0 0 24 24" fill="none" className="h-5 w-5" aria-hidden="true">
             <path d="M6 6l12 12M18 6L6 18" stroke="currentColor" strokeWidth="2.25" strokeLinecap="round" />
           </svg>
         </button>
-        <div {...handleProps} className="sheet-handle flex shrink-0 touch-none justify-center py-3">
-          <div className="h-1 w-10 rounded-full bg-black/20" />
-        </div>
+        {!dialog && (
+          <div
+            style={{
+              position: "absolute",
+              top: 0,
+              left: 0,
+              width: "100%",
+              height: 48,
+              overflow: "hidden",
+              opacity: 0,
+              pointerEvents: "none",
+              display: "flex",
+            }}
+          >
+            {textField}
+          </div>
+        )}
         <div className="flex min-h-0 flex-1 flex-col">
         <div
           ref={contentRef}
-          className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-6 pt-4 pb-5 sm:px-12 sm:pt-4"
+          className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-6 pt-5 pb-5 sm:px-12 sm:pt-4"
         >
           <p className="text-[11px] font-bold tracking-[0.14em] text-[#898989] uppercase">
             {t("livePreview")}
@@ -159,10 +254,11 @@ export default function CustomizeModal({
               top of the case (its frame) takes room in the layout: the rest of
               the drawing runs down behind the fields (they have a white
               background), and only the ends of its legs show between them. */}
+          {/* Set a little lower on a phone; "Live preview" and the close button stay. */}
           <div
-            className="mt-6"
             style={
               {
+                marginTop: dialog ? 24 : 44,
                 containerType: "inline-size",
                 "--case": "min(100cqw, 450px)",
               } as React.CSSProperties
@@ -221,18 +317,35 @@ export default function CustomizeModal({
             <label className="text-[11px] font-bold tracking-[0.14em] text-[#898989] uppercase">
               {t("customText")}
             </label>
-            <div className="mt-2 flex items-center gap-3 rounded-2xl border border-[#dcdcd8] bg-white px-4 shadow-[0_1px_4px_rgba(0,0,0,0.06)] transition-colors focus-within:border-[#dcc090]">
-              <input
-                type="text"
-                maxLength={18}
-                placeholder={t("textPlaceholder")}
-                value={text}
-                onChange={(e) => setText(e.target.value)}
-                // 16px, not smaller: an iPhone zooms the whole page in when a
-                // field under 16px gets focus, and does not always zoom back out.
-                style={{ fontSize: 16 }}
-                className="h-12 flex-1 border-0 bg-transparent text-[#414141] outline-none placeholder:text-[#b3b3b3]"
-              />
+            <div className="mt-2 flex items-center gap-3 rounded-2xl border border-[#dcdcd8] bg-white px-4 shadow-[0_1px_4px_rgba(0,0,0,0.06)] transition-colors focus-within:border-[#dcc090]"
+              style={fieldFocused ? { borderColor: "#dcc090" } : undefined}
+            >
+              {dialog ? (
+                textField
+              ) : (
+                <div
+                  aria-hidden="true"
+                  onMouseDown={(e) => e.preventDefault()}
+                  onClick={openKeyboard}
+                  className="h-12 min-w-0 flex-1 cursor-text overflow-hidden leading-[48px] whitespace-pre text-[#414141]"
+                  style={{ fontSize: 16 }}
+                >
+                  {text}
+                  {fieldFocused && (
+                    <span
+                      className="fake-caret"
+                      style={{
+                        display: "inline-block",
+                        width: 2,
+                        height: 20,
+                        verticalAlign: "-4px",
+                        backgroundColor: "#3b82f6",
+                      }}
+                    />
+                  )}
+                  {!text && <span className="text-[#b3b3b3]">{t("textPlaceholder")}</span>}
+                </div>
+              )}
               <span className="shrink-0 text-[11px] font-medium text-[#b3b3b3]">
                 {text.length}/18
               </span>
@@ -341,8 +454,13 @@ export default function CustomizeModal({
           </div>
         </div>
 
-        {/* Same room under the button as under the Apply button in the size sheet. */}
-        <div className="shrink-0 border-t border-black/5 px-6 pb-10 pt-4 sm:px-12">
+        {/* Same room under the button as under the Apply button in the size sheet. While
+            the text is typed it is not shown (it is under the keyboard, and would show
+            through round it), but keeps its place, so nothing moves. */}
+        <div
+          className="shrink-0 border-t border-black/5 px-6 pb-10 pt-4 sm:px-12"
+          style={typing ? { visibility: "hidden" } : undefined}
+        >
           <button
             type="button"
             onClick={() => {
@@ -357,6 +475,7 @@ export default function CustomizeModal({
         </div>
       </div>
     </div>
+    <SheetTopBar closing={closing} className="bg-white" />
     <SheetBottomBar closing={closing} className="bg-white" />
     </>
   );

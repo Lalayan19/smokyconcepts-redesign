@@ -961,11 +961,10 @@ body:has(.personalization-scrub) {
   font-size: 11px;
 }
 
-/* The customize sheet on a phone: 80% of the screen, as tall as the cigarette sheet
-   (see SHEET_HEIGHT in BrandSelectorModal.tsx); from `sm` it is as `.sheet-height`. */
+/* The customize sheet on a phone: the whole screen, as the cigarette sheet (see
+   SHEET_HEIGHT in BrandSelectorModal.tsx); from `sm` it is as `.sheet-height`. */
 .customize-sheet-height {
-  height: 80vh;
-  height: 80dvh;
+  height: 100%;
 }
 
 @media (min-width: 40rem) {
@@ -996,6 +995,23 @@ body:has(.personalization-scrub) {
   content: attr(data-placeholder);
   color: #9d9d9d;
   pointer-events: none;
+}
+
+/* The same for the text to be written on the case (CustomizeModal.tsx). */
+.custom-text-field:empty::before {
+  content: attr(data-placeholder);
+  color: #b3b3b3;
+  pointer-events: none;
+}
+
+/* The cursor drawn in the customize popup's box on a phone (see CustomizeModal.tsx). */
+@keyframes fake-caret {
+  50% {
+    opacity: 0;
+  }
+}
+.fake-caret {
+  animation: fake-caret 1.06s steps(1) infinite;
 }
 
 /* Select size: the width of a card and the least space between two cards in a
@@ -1679,7 +1695,7 @@ body:has(.personalization-page) .site-footer {
   }
 
   .size-modal-close {
-    display: block;
+    display: flex;
   }
 
   /* The cards of a page are 88px wide and 32px apart (not spread over the whole
@@ -3392,4 +3408,3 @@ html[lang] .popular-sizes-section > p {
     display: block;
   }
 }
-

@@ -15,6 +15,7 @@ import PersonalizationSection from "@/components/PersonalizationSection";
 import AboutSection from "@/components/AboutSection";
 import SayHiSection from "@/components/SayHiSection";
 import BrandSelectorModal from "@/components/BrandSelectorModal";
+import { primeKeyboard } from "@/hooks/useKeyboardSheet";
 import { useLocale, useTranslations } from "next-intl";
 
 // How wide the longer row of the title is, in times its font size (measured in the page's font):
@@ -62,7 +63,10 @@ export default function Home() {
 
       <UltraSlimsSection
         buttonHref="/shop"
-        onSelectCigarette={() => setSizeModalOpen(true)}
+        onSelectCigarette={() => {
+          primeKeyboard();
+          setSizeModalOpen(true);
+        }}
       />
 
       <PopularSizesSection />

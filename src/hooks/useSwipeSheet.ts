@@ -98,7 +98,10 @@ export function useSwipeSheet({ open, onClose, swipe = true }: UseSwipeSheetOpti
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [open]);
 
-  // While the sheet is open the page behind it must stay put. `overflow: hidden`
+  // A tablet, a laptop, a desktop: the page behind the modal is left as it is (it
+  // keeps its scrollbar and scrolls).
+  //
+  // A phone: while the sheet is open the page behind it must stay put. `overflow: hidden`
   // on the body is not enough on iOS (Safari and Chrome there are the same
   // engine): once the page has been pinch-zoomed it can still be dragged round
   // behind the sheet, and a pinch goes on panning it for as long as the fingers
@@ -108,7 +111,7 @@ export function useSwipeSheet({ open, onClose, swipe = true }: UseSwipeSheetOpti
   //    and is `overscroll-contain`); on the dark backdrop, the handle or the
   //    buttons under the list there is nothing to scroll, so nothing moves.
   useEffect(() => {
-    if (!mounted) return;
+    if (!mounted || dialog) return;
     document.body.style.overflow = "hidden";
 
     const cancel = (e: Event) => {
@@ -133,7 +136,7 @@ export function useSwipeSheet({ open, onClose, swipe = true }: UseSwipeSheetOpti
       document.removeEventListener("gesturestart", cancel);
       document.removeEventListener("gesturechange", cancel);
     };
-  }, [mounted]);
+  }, [mounted, dialog]);
 
   useEffect(() => {
     if (!mounted || closing) return;

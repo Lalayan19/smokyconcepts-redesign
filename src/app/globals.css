@@ -961,16 +961,35 @@ body:has(.personalization-scrub) {
   font-size: 11px;
 }
 
-/* The customize sheet on a phone: the whole screen, as the cigarette sheet (see
-   SHEET_HEIGHT in BrandSelectorModal.tsx); from `sm` it is as `.sheet-height`. */
-.customize-sheet-height {
-  height: 100%;
+/* The customize modal on a tablet, a laptop, a desktop (a phone's sheet is sized
+   in CustomizeModal.tsx): at least 72% of the screen's height, and as tall as
+   what is in it, so nothing in it has to be scrolled. */
+@media (min-width: 744px) and (min-height: 500px) {
+  .customize-sheet-height {
+    height: auto;
+    min-height: min(72vh, 100%);
+    min-height: min(72dvh, 100%);
+    max-height: 100%;
+  }
+
+  .customize-preview {
+    margin-top: 1.5rem;
+  }
 }
 
-@media (min-width: 40rem) {
-  .customize-sheet-height {
-    height: 72vh;
-    height: 72dvh;
+/* A short screen (a small laptop, a tablet on its side): less room above the
+   modal and inside it. */
+@media (min-width: 744px) and (min-height: 500px) and (max-height: 700px) {
+  .customize-overlay {
+    padding-top: 1rem;
+  }
+
+  .customize-preview {
+    margin-top: 0.5rem;
+  }
+
+  .customize-footer {
+    padding-bottom: 1.25rem;
   }
 }
 

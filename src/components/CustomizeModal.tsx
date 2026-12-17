@@ -183,7 +183,7 @@ export default function CustomizeModal({
   return (
     <>
     <div
-      className="fixed inset-0 z-[110] flex items-end justify-center sm:items-center sm:p-4 sm:pt-20"
+      className="customize-overlay fixed inset-0 z-[110] flex items-end justify-center sm:items-center sm:p-4 sm:pt-20"
       // A phone's sheet covers the whole screen, the header too.
       style={dialog ? undefined : { zIndex: 2147483647 }}
     >
@@ -256,9 +256,10 @@ export default function CustomizeModal({
               background), and only the ends of its legs show between them. */}
           {/* Set a little lower on a phone; "Live preview" and the close button stay. */}
           <div
+            className={dialog ? "customize-preview" : undefined}
             style={
               {
-                marginTop: dialog ? 24 : 44,
+                marginTop: dialog ? undefined : 44,
                 containerType: "inline-size",
                 "--case": "min(100cqw, 450px)",
               } as React.CSSProperties
@@ -458,7 +459,7 @@ export default function CustomizeModal({
             the text is typed it is not shown (it is under the keyboard, and would show
             through round it), but keeps its place, so nothing moves. */}
         <div
-          className="shrink-0 border-t border-black/5 px-6 pb-10 pt-4 sm:px-12"
+          className="customize-footer shrink-0 border-t border-black/5 px-6 pb-10 pt-4 sm:px-12"
           style={typing ? { visibility: "hidden" } : undefined}
         >
           <button
